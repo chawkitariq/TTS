@@ -17,7 +17,7 @@ Start with evidence, not guesses:
 | No `Ready.` in log / no process | crash at load: missing package, gated model | Read the traceback in the log; follow `check_setup.py` hints |
 | HTTP 401 | not logged in to Hugging Face | user runs `python -c "from huggingface_hub import login; login()"` |
 | HTTP 403 | license not accepted for that model | user accepts it on the model page |
-| `huggingface-cli` not recognized | Scripts dir not on PATH | use `python -c` / `python -m` forms |
+| `huggingface-cli` not recognized | renamed to `hf` in huggingface_hub 2.x | use `hf auth login`, or `python -c` / `python -m` forms |
 | Hotkey does nothing in one app | that app runs as admin (UIPI) | run the script elevated, or use a non-admin app |
 | Log shows `cancelled` | another key pressed while holding, or AltGr used | use **left** Alt, press nothing else |
 | Recording logs but nothing pasted | focus changed / app blocks Ctrl+V | click the field first; check text in log |

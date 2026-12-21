@@ -25,8 +25,8 @@ A `tkinter` overlay (floating pill) shows *recording* / *transcribing* state.
 
 ## Setup (agent checklist)
 
-1. `python --version` → 3.10+ required. On Windows the `huggingface-cli`/`hf` scripts are
-   often **not on PATH**: always call tools via `python -m …` or `python -c …`.
+1. `python --version` → 3.10+ required. `huggingface-cli` no longer exists in
+   `huggingface_hub` 2.x (it is `hf`); if `hf` isn't on PATH yet, use `python -c …` / `python -m …`.
 2. `python -m pip install -r requirements.txt huggingface_hub`
 3. Run `python scripts/check_setup.py`. It reports exactly what is missing.
 4. **Gemma is gated.** These steps need the human (never ask for, type or store their token):
