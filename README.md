@@ -51,6 +51,11 @@ The first run downloads the model (~10 GB) into the Hugging Face cache.
 - If the hotkey does nothing inside an elevated (admin) window, run the script elevated too.
 - Each recording is capped at 30 s (Gemma 3n audio limit).
 
+## For AI agents
+
+Agent instructions live in [AGENTS.md](AGENTS.md) (with [CLAUDE.md](CLAUDE.md) for Claude Code
+and skills in `.claude/skills/`). Run `python scripts/check_setup.py` to diagnose a setup.
+
 ## License
 
 Code under the [MIT License](LICENSE). The Gemma model weights are subject to the
