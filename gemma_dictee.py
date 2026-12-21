@@ -1,15 +1,15 @@
-"""Dictée vocale locale avec Gemma 3n (façon Whisper).
+"""Local push-to-talk dictation with Gemma 3n (Whisper-style).
 
-Maintenir le raccourci (par défaut Ctrl+Alt+Espace) : enregistre.
-Relâcher : transcrit avec Gemma 3n et colle le texte dans le champ actif.
-Ctrl+C dans la console pour quitter.
+Hold Ctrl + left Alt: record.
+Release: transcribe with Gemma 3n and paste the text into the focused field.
+Ctrl+C in the console to quit.
 """
 import os
 import sys
 import threading
 import time
 
-# Sans console (pythonw) : journaliser dans un fichier à côté du script
+# No console (pythonw): log to a file next to the script
 if sys.stdout is None or sys.executable.lower().endswith("pythonw.exe"):
     _log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gemma_dictee.log"),
                 "a", encoding="utf-8", buffering=1)
@@ -22,18 +22,17 @@ import sounddevice as sd
 import torch
 from transformers import AutoProcessor, Gemma3nForConditionalGeneration
 
-MODEL_ID = os.environ.get("GEMMA_MODEL", "google/gemma-3n-E2B-it")  # ou google/gemma-3n-E4B-it
-HOTKEY = os.environ.get("GEMMA_HOTKEY", "ctrl+alt+space")
-LANG = os.environ.get("GEMMA_LANG", "français")
+MODEL_ID = os.environ.get("GEMMA_MODEL", "google/gemma-3n-E2B-it")  # or google/gemma-3n-E4B-it
+LANG = os.environ.get("GEMMA_LANG", "")  # e.g. "French"; empty = keep the spoken language
 SR = 16000
-MAX_SECONDS = 30  # l'encodeur audio de Gemma 3n gère ~30 s par requête
+MAX_SECONDS = 30  # Gemma 3n's audio encoder handles ~30 s per request
 
 PROMPT = (
-    f"Transcris exactement cet audio en {LANG}, avec la ponctuation. "
-    "Réponds uniquement avec la transcription, sans commentaire."
+    f"Transcribe this audio verbatim{' in ' + LANG if LANG else ' in the language spoken'}, "
+    "with punctuation. Reply with the transcription only, no commentary."
 )
 
-print(f"Chargement de {MODEL_ID} sur CPU (premier lancement : téléchargement)…")
+print(f"Loading {MODEL_ID} on CPU (first run downloads it)...")
 torch.set_num_threads(os.cpu_count() or 8)
 processor = AutoProcessor.from_pretrained(MODEL_ID)
 model = Gemma3nForConditionalGeneration.from_pretrained(
@@ -54,7 +53,7 @@ def _callback(indata, _frames, _time, status):
         level[0] = float(np.sqrt(np.mean(indata[:, 0] ** 2)))
 
 
-# ---------- Overlay visuel (pastille flottante en bas de l'écran) ----------
+# ---------- Visual overlay (floating pill at the bottom of the screen) ----------
 import queue
 import tkinter as tk
 
@@ -73,7 +72,7 @@ root.geometry(f"{W}x{H}+{(sw - W) // 2}+{sh - H - 90}")
 cv = tk.Canvas(root, width=W, height=H, bg=KEY, highlightthickness=0)
 cv.pack()
 
-# Ne jamais voler le focus du champ actif + traversable par la souris
+# Never steal focus from the active field; click-through
 import ctypes
 root.update_idletasks()
 _hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
@@ -113,7 +112,7 @@ def _draw():
             phase = (state["t"] // 5 - i) % 3 == 0
             c = "#8ab4ff" if phase else "#4a5a7a"
             cv.create_oval(22 + i * 14, 17, 32 + i * 14, 27, fill=c, outline="")
-        cv.create_text(76, H / 2, text="Transcription…", fill="#e8e8ee", anchor="w",
+        cv.create_text(76, H / 2, text="Transcribing…", fill="#e8e8ee", anchor="w",
                        font=("Segoe UI", 10))
 
 
@@ -173,7 +172,7 @@ def start():
     frames.clear()
     recording.set()
     ui_q.put("rec")
-    print("🎙  Enregistrement…", flush=True)
+    print("Recording...", flush=True)
 
 
 def stop():
@@ -183,7 +182,7 @@ def stop():
     audio = np.concatenate(frames) if frames else np.zeros(0, np.float32)
     if len(audio) < SR * 0.3:
         ui_q.put("hidden")
-        print("(trop court)")
+        print("(too short)")
         return
     audio = audio[: SR * MAX_SECONDS]
     ui_q.put("busy")
@@ -193,9 +192,9 @@ def stop():
             try:
                 t = time.time()
                 text = transcribe(audio)
-                print(f"✔ ({time.time() - t:.1f}s) {text}")
+                print(f"OK ({time.time() - t:.1f}s) {text}")
             except Exception as e:
-                print("Erreur :", e)
+                print("Error:", e)
                 text = ""
             ui_q.put("hidden")
             if text:
@@ -209,11 +208,11 @@ def cancel():
         recording.clear()
         frames.clear()
         ui_q.put("hidden")
-        print("(annulé : autre touche)")
+        print("(cancelled: another key was pressed)")
 
 
-# Maintenir Ctrl gauche/droit + Alt GAUCHE (AltGr est ignoré : il simule Ctrl+Alt
-# sur un clavier français). Une autre touche pendant l'appui annule (raccourcis type Ctrl+Alt+Suppr).
+# Hold Ctrl (either) + LEFT Alt. AltGr is ignored (it emulates Ctrl+Alt on many
+# European layouts). Any other key while holding cancels (e.g. Ctrl+Alt+Del).
 CTRL = {"ctrl", "left ctrl", "right ctrl"}
 pressed: set[str] = set()
 combo_dirty = [False]
@@ -244,9 +243,9 @@ def _on_key(e: keyboard.KeyboardEvent):
 
 
 keyboard.hook(_on_key)
-HOTKEY = "Ctrl+Alt (gauche)"
+HOTKEY = "Ctrl + left Alt"
 
-print(f"Prêt. Maintiens {HOTKEY} pour dicter. Ctrl+C pour quitter.")
+print(f"Ready. Hold {HOTKEY} to dictate. Ctrl+C to quit.")
 root.after(33, _tick)
 try:
     root.mainloop()

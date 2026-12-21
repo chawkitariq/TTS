@@ -1,4 +1,4 @@
-# Lance la dictee Gemma au demarrage de Windows, depuis ce dossier
+# Run the Gemma dictation at Windows sign-in, from this folder, and start it now
 $dest = $PSScriptRoot
 $pyw = Join-Path (Split-Path (Get-Command python).Source) "pythonw.exe"
 $script = Join-Path $dest "gemma_dictee.py"
@@ -11,11 +11,11 @@ $s.Arguments = "`"$script`""
 $s.WorkingDirectory = $dest
 $s.Save()
 
-# Arreter une instance deja lancee, puis demarrer
+# Stop any running instance, then start
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" |
   Where-Object { $_.CommandLine -like "*gemma_dictee.py*" } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Start-Process $pyw -ArgumentList "`"$script`"" -WorkingDirectory $dest
 
-Write-Host "Demarrage automatique : $lnk"
-Write-Host "Journal : $dest\gemma_dictee.log"
+Write-Host "Autostart shortcut: $lnk"
+Write-Host "Log: $dest\gemma_dictee.log"
