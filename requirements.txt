@@ -1,0 +1,9 @@
+torch
+transformers>=4.53
+timm
+accelerate
+librosa
+sounddevice
+keyboard
+pyperclip
+numpy
