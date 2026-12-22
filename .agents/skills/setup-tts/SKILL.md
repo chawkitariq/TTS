@@ -1,43 +1,41 @@
 ---
 name: setup-tts
-description: Install, configure and start the TTS project (local push-to-talk dictation with Gemma 3n on Windows). Use when the user asks to install, set up, run, enable autostart, switch model (E2B/E4B) or change the dictation language.
+description: Install, configure, start or uninstall the TTS project (local push-to-talk dictation with Gemma 3n on Windows). Use when the user asks to install, set up, run, enable autostart, switch model (E2B/E4B), change the dictation language or remove it.
 ---
 
 # Set up TTS
 
-Read `AGENTS.md` first for architecture and gotchas.
+Run everything from the repo root. Rules and configuration values: `AGENTS.md`.
 
-## Steps
+## Install and start
 
-1. **Diagnose:** `python scripts/check_setup.py`. Fix only what it reports as FAIL.
-2. **Dependencies** (if any package FAILs):
-   `python -m pip install -r requirements.txt huggingface_hub`
-3. **Hugging Face access** (if login or model access FAILs). These are the user's actions.
-   Never ask for, type, or store their token.
-   - Login FAIL → ask them to run in their terminal:
-     `python -c "from huggingface_hub import login; login()"` with a *read* token from
-     https://huggingface.co/settings/tokens
-   - Access FAIL (HTTP 403) → ask them to accept the license on
-     `https://huggingface.co/<model>`.
-   - Re-run step 1 after they confirm.
-4. **Warm the cache** (first time only, ~10 GB, run in background with a long timeout):
+1. **Diagnose:** `python scripts/check_setup.py --json`. Exit 0 → go to step 3.
+2. **Fix only the `fail` entries**, then repeat step 1. Do each `next_step` yourself when `human` is
+   false; pass it to the user and wait when `human` is true. For the login they need a *read* token from
+   https://huggingface.co/settings/tokens, typed in their own terminal, never given to you.
+3. **Warm the cache** (first time only, ~10 GB, in the background with a long timeout):
    `python -c "from transformers import AutoProcessor, Gemma3nForConditionalGeneration as G; m='google/gemma-3n-E2B-it'; AutoProcessor.from_pretrained(m); G.from_pretrained(m)"`
-5. **Start:**
-   - Try it in a console: `python gemma_dictee.py` → wait for `Ready.`
-   - Or background + autostart at sign-in: `powershell -ExecutionPolicy Bypass -File .\installer.ps1`,
-     then wait ~30 s and check the end of `gemma_dictee.log` for `Ready.`
-6. Tell the user: hold **Ctrl + left Alt**, speak, release. The pill shows REC, then "Transcribing…".
-   You can't test the hotkey or the microphone yourself, so say that the real test is theirs.
+   (replace the id if `GEMMA_MODEL` is set). Success: exit 0.
+4. **Start**, one of:
+   - In a console: `python gemma_dictee.py`, wait for `Ready.`
+   - In the background, now and at every sign-in:
+     `powershell -ExecutionPolicy Bypass -File .\installer.ps1`, wait ~30 s, then check that
+     `gemma_dictee.log` ends with `Ready.`
+5. **Hand over:** tell the user to hold **Ctrl + left Alt**, speak, release. The pill shows REC, then
+   "Transcribing…". The real test is theirs.
 
-## Options
+## Change model or language
 
-- Better accuracy: set `GEMMA_MODEL=google/gemma-3n-E4B-it` (license must be accepted on that page too; ~2× slower).
-- Force the output language: `GEMMA_LANG=French` (empty means the language spoken).
-- For the background instance, set the variable persistently for the user
-  (`[Environment]::SetEnvironmentVariable('GEMMA_LANG','French','User')` in the
-  user's own terminal) and re-run `installer.ps1`.
+1. Pick the value of `GEMMA_MODEL` or `GEMMA_LANG` in `AGENTS.md` → Configuration.
+2. For a new model, run `python scripts/check_setup.py --json --model <model>`, then step 3 above with its id.
+3. Set the variable:
+   - Console run: in that shell, e.g. `$env:GEMMA_LANG = 'French'`.
+   - Background instance: persistently, in the user's own terminal, e.g.
+     `[Environment]::SetEnvironmentVariable('GEMMA_LANG','French','User')`.
+4. Restart: rerun the console command, or `installer.ps1` from a terminal opened after the change (a
+   process inherits the variables of the terminal that starts it).
 
 ## Uninstall
 
-Delete `Gemma Dictee.lnk` from `shell:startup`, then stop the `pythonw.exe` whose command line
-contains `gemma_dictee.py`.
+1. Delete `Gemma Dictee.lnk` from the `shell:startup` folder.
+2. Stop the `pythonw.exe` whose command line contains `gemma_dictee.py`, and no other.

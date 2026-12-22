@@ -1,75 +1,100 @@
 # AGENTS.md
 
-Single source of instructions for any AI coding agent working on this repo.
-`CLAUDE.md` only imports this file.
-Human-facing docs are in [README.md](README.md).
+Single-file Windows app for local push-to-talk dictation: Google's Gemma 3n (audio-capable
+multimodal LLM) through Hugging Face `transformers`, on CPU.
 
-## What this is
+## Map
 
-A single-file Windows app: **local push-to-talk dictation** with Google's **Gemma 3n**
-(audio-capable multimodal LLM) via Hugging Face `transformers`, running on **CPU**.
+| Path | What | Read when |
+|---|---|---|
+| `gemma_dictee.py` | The whole app: model load, audio capture, hotkey hook, overlay, transcription, paste | Changing behavior |
+| `scripts/check_setup.py` | Read-only diagnostics, human or JSON output | Reading a check's exact meaning |
+| `installer.ps1` | Creates the Startup-folder shortcut (`pythonw.exe`, no console) and (re)starts the app | Changing autostart |
+| `requirements.txt` | Python dependencies | Changing dependencies |
+| `.agents/skills/setup-tts/SKILL.md` | Procedure: install, start, autostart, change model or language, uninstall | The user wants it installed, configured or removed |
+| `.agents/skills/troubleshoot-tts/SKILL.md` | Procedure: symptom → cause → fix | Dictation misbehaves |
+| `README.md` | Human overview, hardware requirements, licenses | Checking requirements |
 
-Flow: hold **Ctrl + left Alt** → `sounddevice` records 16 kHz mono → release →
-`Gemma3nForConditionalGeneration.generate()` with an audio + text chat prompt →
-text pasted into the focused field (clipboard + `Ctrl+V`, previous clipboard restored).
-A `tkinter` overlay (floating pill) shows *recording* / *transcribing* state.
+If your agent doesn't load skills, read the `SKILL.md` files directly. `.claude/skills/` only links to them.
 
-## Files
+## Commands
 
-| File | Role |
-|---|---|
-| `gemma_dictee.py` | The whole app: model load, audio capture, hotkey hook, overlay, transcription, paste |
-| `installer.ps1` | Creates a Startup-folder shortcut that runs the script with `pythonw.exe` (no console) and (re)starts it |
-| `scripts/check_setup.py` | Read-only diagnostics: Python, packages, mic, Hugging Face login and Gemma access |
-| `requirements.txt` | Python dependencies |
-| `.agents/skills/` | [Agent Skills](https://agentskills.io): `setup-tts` (install / configure), `troubleshoot-tts` (diagnose problems). `.claude/skills/` only holds links to them. If your agent doesn't load skills, read the `SKILL.md` directly |
+Run from the repo root.
 
-## Setup (agent checklist)
+| Goal | Command | Success signal |
+|---|---|---|
+| Verify the setup | `python scripts/check_setup.py --json` | exit 0 and `"ok": true` |
+| Syntax-check after an edit | `python -m py_compile gemma_dictee.py scripts/check_setup.py` | exit 0, no output |
+| Run in a console (blocks until Ctrl+C) | `python gemma_dictee.py` | prints `Ready.` |
+| Enable autostart and (re)start in the background | `powershell -ExecutionPolicy Bypass -File .\installer.ps1` | new `Ready.` line at the end of `gemma_dictee.log` |
 
-1. `python --version` → 3.10+ required. `huggingface-cli` no longer exists in
-   `huggingface_hub` 2.x (it is `hf`); if `hf` isn't on PATH yet, use `python -c …` / `python -m …`.
-2. `python -m pip install -r requirements.txt huggingface_hub`
-3. Run `python scripts/check_setup.py`. It reports exactly what is missing.
-4. **Gemma is gated.** These steps need the human (never ask for, type or store their token):
-   - accept the license at https://huggingface.co/google/gemma-3n-E2B-it (and `…-E4B-it` if used)
-   - log in: `python -c "from huggingface_hub import login; login()"`
-   - HTTP **401** = not logged in · HTTP **403** = logged in but license not accepted
-   - then re-run `python scripts/check_setup.py`
-5. First load downloads ~10 GB into the HF cache (`%USERPROFILE%\.cache\huggingface`);
-   later loads take ~30 s. Run it in the background / with a long timeout, don't poll.
-6. Console run: `python gemma_dictee.py` (waits for "Ready."). Background + autostart:
-   `powershell -ExecutionPolicy Bypass -File .\installer.ps1`.
+`check_setup.py` exits 0 (all required checks pass), 1 (something failed) or 2 (bad arguments).
+Each failed check has a `next_step`, and `human: true` when only the user can do it. Fields: `--help`.
+
+The first model load downloads ~10 GB into `%USERPROFILE%\.cache\huggingface`; later loads take
+~30 s. Run it in the background with a long timeout, don't poll.
+
+## Architecture
+
+Hold Ctrl + left Alt → `sounddevice` records 16 kHz mono → release →
+`Gemma3nForConditionalGeneration.generate()` with an audio + text chat prompt → text pasted into
+the focused field (clipboard + `Ctrl+V`, then the previous clipboard text is restored). A `tkinter`
+overlay (floating pill) shows the *recording* / *transcribing* state.
 
 ## Configuration
 
-Environment variables read at startup: `GEMMA_MODEL` (default `google/gemma-3n-E2B-it`,
-alt `google/gemma-3n-E4B-it`: more accurate, ~2× slower), `GEMMA_LANG` (empty = keep the
-spoken language; e.g. `French` forces it). Constants in the script: `SR=16000`,
-`MAX_SECONDS=30` (Gemma 3n audio window).
+Environment variables, read once at startup (restart the app after a change):
 
-## Gotchas (learned the hard way)
+| Variable | Default | Effect |
+|---|---|---|
+| `GEMMA_MODEL` | `google/gemma-3n-E2B-it` | `google/gemma-3n-E4B-it` is more accurate, ~2× slower, and has its own license page to accept |
+| `GEMMA_LANG` | empty: keep the spoken language | Forces the output language, e.g. `French` |
 
-- **GPU:** PyTorch on Windows only accelerates NVIDIA (CUDA). AMD/Intel GPUs → CPU.
-  The code pins `device_map="cpu"`, `bfloat16`. If adding CUDA support, gate it on
-  `torch.cuda.is_available()`.
-- **pythonw:** `sys.stdout` is `None` without a console; the script redirects stdout/stderr
-  to `gemma_dictee.log` (git-ignored). Keep that block **before** any import that prints.
-- **Hotkey:** implemented with a raw `keyboard.hook`, not `add_hotkey`. Left Alt only
-  (scan code 56); **AltGr** emits Ctrl+Alt on many European layouts and must not trigger.
-  Any other key while held cancels (so Ctrl+Alt+Del, Ctrl+Alt+T… don't record).
-- **Elevated windows:** a non-admin process can't see keys in admin windows (UIPI).
-- **Overlay must never take focus**, or the paste lands in the wrong window: it uses
-  `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT`. Tk is touched only from the
-  main thread; other threads post states to `ui_q`.
-- **Restarting the background instance:** re-run `installer.ps1` (it kills the
-  `pythonw.exe` whose command line contains `gemma_dictee.py`). Don't kill other pythonw.
-- **Testing without a mic/human:** you cannot press the hotkey. Validate the model path
-  with a synthetic array (`np.random.randn(16000*2)*0.01`) through `transcribe()`-like
-  code; expect empty or junk text on noise. Say so; real dictation needs the user.
+Constants in `gemma_dictee.py`: `SR=16000`, `MAX_SECONDS=30` (Gemma 3n audio window).
 
-## Conventions
+## Rules
 
-- Code, comments, docs and logs in **English**.
-- Keep it a single dependency-light script; no frameworks.
-- Never commit tokens, `.log` files, or personal e-mails. Commit with the GitHub
-  `noreply` address configured in the repo (`git config user.email`).
+**Always**
+- Write code, comments, docs and logs in English.
+- Keep the app a single dependency-light script, no frameworks.
+- Commit with the GitHub `noreply` address configured in the repo (`git config user.email`).
+- Tell the user that the real dictation test is theirs: an agent can't press the hotkey or speak.
+
+**Human only**
+- Accepting the Gemma license and logging in to Hugging Face.
+
+**Never**
+- Ask for, type or store the user's Hugging Face token.
+- Commit tokens, `.log` files or personal e-mails.
+- Kill a `pythonw.exe` whose command line doesn't contain `gemma_dictee.py`.
+
+## Invariants when editing `gemma_dictee.py`
+
+- **Log redirect first:** under `pythonw`, `sys.stdout` is `None`; the script redirects stdout/stderr
+  to `gemma_dictee.log` (git-ignored). Keep that block before any import that prints.
+- **Hotkey:** raw `keyboard.hook`, not `add_hotkey`. Left Alt only (scan code 56): AltGr emits
+  Ctrl+Alt on many European layouts and must not trigger. Any other key while held cancels, so
+  Ctrl+Alt+Del or Ctrl+Alt+T don't record.
+- **Overlay never takes focus**, or the paste lands in the wrong window: keep
+  `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT`.
+- **Tk only from the main thread:** other threads post states to `ui_q`.
+- **CPU pinned:** `device_map="cpu"`, `bfloat16`. PyTorch on Windows only accelerates NVIDIA (CUDA);
+  AMD/Intel GPUs fall back to CPU. Gate any CUDA support on `torch.cuda.is_available()`.
+
+## Traps
+
+- Importing `gemma_dictee.py` loads the model, opens the microphone and hooks the keyboard. To test the
+  model path without a mic, run `transcribe()`-like code on a synthetic array
+  (`np.random.randn(16000*2)*0.01`); expect empty or junk text on noise, and say so.
+- `gemma_dictee.log` contains the text of every background dictation: treat it as private.
+- A non-admin process can't see keys typed in admin windows (UIPI).
+- `huggingface-cli` no longer exists in `huggingface_hub` 2.x: it is `hf`. If `hf` isn't on PATH, use
+  the `python -c` / `python -m` forms.
+
+## Done when
+
+1. `python -m py_compile gemma_dictee.py scripts/check_setup.py` exits 0.
+2. `python scripts/check_setup.py --json` exits 0, or every remaining failure is reported to the user
+   with its `next_step`.
+3. After a change to the app, the background instance (if used) was restarted with `installer.ps1`
+   and the user was asked to test with their voice.
