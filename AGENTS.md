@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Guide for AI coding agents (Claude Code, Codex, Cursor, Copilot…) working on this repo.
+Single source of instructions for any AI coding agent working on this repo.
+`CLAUDE.md` only imports this file.
 Human-facing docs are in [README.md](README.md).
 
 ## What this is
@@ -21,7 +22,7 @@ A `tkinter` overlay (floating pill) shows *recording* / *transcribing* state.
 | `installer.ps1` | Creates a Startup-folder shortcut that runs the script with `pythonw.exe` (no console) and (re)starts it |
 | `scripts/check_setup.py` | Read-only diagnostics: Python, packages, mic, Hugging Face login and Gemma access |
 | `requirements.txt` | Python dependencies |
-| `.claude/skills/` | Agent skills: `setup-tts` (install / configure), `troubleshoot-tts` (diagnose problems) |
+| `.agents/skills/` | [Agent Skills](https://agentskills.io): `setup-tts` (install / configure), `troubleshoot-tts` (diagnose problems). `.claude/skills/` only holds links to them. If your agent doesn't load skills, read the `SKILL.md` directly |
 
 ## Setup (agent checklist)
 
@@ -33,8 +34,9 @@ A `tkinter` overlay (floating pill) shows *recording* / *transcribing* state.
    - accept the license at https://huggingface.co/google/gemma-3n-E2B-it (and `…-E4B-it` if used)
    - log in: `python -c "from huggingface_hub import login; login()"`
    - HTTP **401** = not logged in · HTTP **403** = logged in but license not accepted
-5. First load downloads ~10 GB into the HF cache (`%USERPROFILE%\.cache\huggingface`).
-   Run it in the background / with a long timeout.
+   - then re-run `python scripts/check_setup.py`
+5. First load downloads ~10 GB into the HF cache (`%USERPROFILE%\.cache\huggingface`);
+   later loads take ~30 s. Run it in the background / with a long timeout, don't poll.
 6. Console run: `python gemma_dictee.py` (waits for "Ready."). Background + autostart:
    `powershell -ExecutionPolicy Bypass -File .\installer.ps1`.
 

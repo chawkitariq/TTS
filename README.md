@@ -53,8 +53,8 @@ The first run downloads the model (~10 GB) into the Hugging Face cache.
 
 ## For AI agents
 
-Agent instructions live in [AGENTS.md](AGENTS.md) (with [CLAUDE.md](CLAUDE.md) for Claude Code
-and skills in `.claude/skills/`). Run `python scripts/check_setup.py` to diagnose a setup.
+Works with any AI coding agent: instructions live in [AGENTS.md](AGENTS.md) and skills in
+`.agents/skills/`. `CLAUDE.md` and `.claude/skills/` only point to them, for Claude Code. Run `python scripts/check_setup.py` to diagnose a setup.
 
 ## License
 
